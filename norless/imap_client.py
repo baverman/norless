@@ -69,7 +69,7 @@ def parse_status(line: list[Value]) -> Status:
     return Status(
         tag=line[0],  # type: ignore[arg-type]
         kind=line[1],  # type: ignore[arg-type]
-        code=code[0] if code else b'', # type: ignore[arg-type]
+        code=code[0] if code else b'',  # type: ignore[arg-type]
         payload=code[1] if len(code) > 1 else b'',  # type: ignore[arg-type]
         text=line[3],  # type: ignore[arg-type]
     )
@@ -216,7 +216,7 @@ class Proto:
         for it in self.collect_result(cmd, response.data, cmd_idx=cmd_idx):
             result.append(item := {})
             k: bytes
-            for k, v in zip(it[0][::2], it[0][1::2], strict=True):  #type: ignore[assignment]
+            for k, v in zip(it[0][::2], it[0][1::2], strict=True):  # type: ignore[assignment]
                 key = k.upper().decode()
                 item[key] = v
                 if cmd == 'FETCH' and key.startswith(('BODY[', 'BODY.')):

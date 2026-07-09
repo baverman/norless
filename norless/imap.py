@@ -94,9 +94,7 @@ class ImapBox:
             if self.fingerprint:
                 server_fingerprint = self.get_fingerprint(get_cert(wrapped))
                 if server_fingerprint != self.fingerprint:
-                    raise Exception(
-                        f'Mismatched fingerprint for {self.host} {server_fingerprint}'
-                    )
+                    raise Exception(f'Mismatched fingerprint for {self.host} {server_fingerprint}')
             elif self.cafile:
                 cert = ssl.DER_cert_to_PEM_cert(get_cert(wrapped))
                 check_cert(cert.encode(), self.cafile)
@@ -167,7 +165,9 @@ class Folder:
 
     def delete(self, uids: list[int]) -> None:
         self.select()
-        self.box.client.store(','.join(map(str, uids)).encode(), b'+FLAGS', b'(\\Deleted)', uid=True)
+        self.box.client.store(
+            ','.join(map(str, uids)).encode(), b'+FLAGS', b'(\\Deleted)', uid=True
+        )
 
     def seen(self, uids: list[int]) -> None:
         self.select()
@@ -215,4 +215,8 @@ class Folder:
 
     def uids_since(self, last_uid: int) -> list[int]:
         self.select()
-        return [uid for uid in self.box.client.search(f'(UID {last_uid + 1}:*)'.encode(), uid=True) if uid > last_uid]
+        return [
+            uid
+            for uid in self.box.client.search(f'(UID {last_uid + 1}:*)'.encode(), uid=True)
+            if uid > last_uid
+        ]

@@ -1,3 +1,4 @@
+import os
 import sys
 import json
 
@@ -56,13 +57,27 @@ def refresh_token(client_id: str, secret: str, refresh_token: str) -> TokenDict:
     raise Exception('Refresh error {}'.format(response.read()))
 
 
-if __name__ == '__main__':
+def main() -> None:
+    from norless.config import NorlessConfig
+
+    config_path = os.path.expanduser('~/.config/norless.toml')
+    cfg = NorlessConfig(config_path)
+
     if sys.argv[1] == 'login':
-        client_id, secret = sys.argv[2:4]
-        print(gen_auth_url(client_id))
+        from_email = sys.argv[2]
+        xoauth = cfg.smtp_accounts[from_email].xoauth2
+        assert xoauth
+        print(gen_auth_url(xoauth.client_id))
         code = input('code: ')
-        print(get_tokens(client_id, secret, code))
+        print(get_tokens(xoauth.client_id, xoauth.secret, code))
     elif sys.argv[1] == 'refresh':
-        client_id, secret = sys.argv[2:4]
+        from_email = sys.argv[2]
+        xoauth = cfg.smtp_accounts[from_email].xoauth2
+        assert xoauth
+        print(gen_auth_url(xoauth.client_id))
         rtoken = input('refresh token: ')
-        print(refresh_token(client_id, client_id, rtoken))
+        print(refresh_token(xoauth.client_id, xoauth.client_id, rtoken))
+
+
+if __name__ == '__main__':
+    main()

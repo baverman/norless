@@ -7,6 +7,7 @@ from email.header import decode_header
 from subprocess import PIPE, Popen
 from typing import Iterator, Protocol
 
+
 def dheader(header: str) -> str:
     result: list[str] = []
     for data, enc in decode_header(header):
