@@ -175,6 +175,20 @@ def test_collect_search_ignores_unrelated_untagged_data():
     assert p.collect_search(response) == [50]
 
 
+def test_collect_expunge_result():
+    p = Proto()
+    p.command('EXPUNGE', ())
+    response = p.wait_response(
+        b'* 4 EXISTS\r\n'
+        b'* 3 EXPUNGE\r\n'
+        b'* 3 EXPUNGE\r\n'
+        b'A0 OK EXPUNGE completed\r\n'
+    )
+
+    assert response is not None
+    assert p.collect_expunge(response) == [3, 3]
+
+
 def test_collect_fetch_header_fields_response():
     p = Proto()
     p.command('UID FETCH', (b'1', b'(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM TO SUBJECT)])'))
@@ -304,3 +318,71 @@ def test_client_uid_store_collects_fetch_updates():
     result = client.store(b'123', b'+FLAGS', b'(\\Seen)', uid=True)
 
     assert result == [{'UID': b'123', 'FLAGS': [b'\\Seen']}]
+
+
+def test_client_expunge_returns_removed_sequence_numbers():
+    from norless.imap_client import Client
+
+    sock = FakeSocket([
+        b'* OK hi\r\n',
+        b'* 3 EXPUNGE\r\n* 3 EXPUNGE\r\nA0 OK EXPUNGE completed\r\n',
+    ])
+    client = Client(sock)  # type: ignore[arg-type]
+
+    result = client.expunge()
+
+    assert result == [3, 3]
+    assert sock.sent == [b'A0 EXPUNGE\r\n']
+
+
+def test_client_move_uses_uids_and_quotes_destination():
+    from norless.imap_client import Client
+
+    sock = FakeSocket([
+        b'* OK hi\r\n',
+        b'A0 OK MOVE completed\r\n',
+    ])
+    client = Client(sock)  # type: ignore[arg-type]
+
+    client.move([123, 456], b'Archive "2025"')
+
+    assert sock.sent == [b'A0 UID MOVE 123,456 "Archive \\"2025\\""\r\n']
+
+
+def test_client_move_ignores_empty_uid_list():
+    from norless.imap_client import Client
+
+    sock = FakeSocket([b'* OK hi\r\n'])
+    client = Client(sock)  # type: ignore[arg-type]
+
+    client.move([], b'Trash')
+
+    assert sock.sent == []
+
+
+def test_folder_move_selects_source_and_moves_uids():
+    from unittest.mock import Mock
+
+    from norless.imap import Folder
+
+    box = Mock()
+    folder = Folder(box, 'INBOX')
+
+    folder.move([123, 456], 'Trash')
+
+    box.select.assert_called_once_with('INBOX')
+    box.client.move.assert_called_once_with([123, 456], b'Trash')
+
+
+def test_folder_move_ignores_empty_uid_list():
+    from unittest.mock import Mock
+
+    from norless.imap import Folder
+
+    box = Mock()
+    folder = Folder(box, 'INBOX')
+
+    folder.move([], 'Trash')
+
+    box.select.assert_not_called()
+    box.client.move.assert_not_called()

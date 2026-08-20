@@ -160,6 +160,12 @@ class Folder:
     def select(self) -> None:
         self.box.select(self.name)
 
+    def move(self, uids: list[int], destination: str) -> None:
+        if not uids:
+            return
+        self.select()
+        self.box.client.move(uids, destination.encode())
+
     def trash(self, uids: list[int], trash_folder: str) -> None:
         raise NotImplementedError('trash is not implemented in imap2 yet')
 
@@ -168,6 +174,10 @@ class Folder:
         self.box.client.store(
             ','.join(map(str, uids)).encode(), b'+FLAGS', b'(\\Deleted)', uid=True
         )
+
+    def expunge(self) -> None:
+        self.select()
+        self.box.client.expunge()
 
     def seen(self, uids: list[int]) -> None:
         self.select()
@@ -220,3 +230,32 @@ class Folder:
             for uid in self.box.client.search(f'(UID {last_uid + 1}:*)'.encode(), uid=True)
             if uid > last_uid
         ]
+
+
+if __name__ == '__main__':
+    import sys
+    import ssl
+    from norless import config
+
+    cfg = config.NorlessConfig(sys.argv[1])
+    acc = cfg.accounts['baverman']
+
+    s = socket.create_connection((acc.host, acc.port))
+    ctx = ssl.create_default_context()
+
+    ss = ctx.wrap_socket(s, server_hostname=acc.host)
+    c = Client(ss)
+
+    assert acc.xoauth2
+    xo = 'user={}\x01auth=Bearer {}\x01\x01'.format(acc.username, acc.xoauth2.get_token()).encode()
+    c.authenticate('XOAUTH2', xo)
+
+    print(c.select(b'INBOX'))
+    print()
+    print(c.search(b'(UID 49000:*)', uid=True))
+    print()
+    for itf in c.fetch(b'49000:*', b'(FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID TO)] UID)', uid=True):
+        print(itf)
+        print()
+
+    print(c.expunge())

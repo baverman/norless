@@ -19,7 +19,7 @@ class Sync:
     account: str
     folder: str
     maildir: MaildirConfig
-    trash: str = 'Trash'
+    trash: str | None
 
 
 @dataclass(frozen=True)
@@ -146,7 +146,7 @@ class NorlessConfig:
                     raise ValueError(
                         f'Unknown maildir {maildir_name!r} for account {cfg.name!r}'
                     ) from e
-                self.sync_list.append(Sync(cfg.name, folder, sync_maildir, cfg.trash or 'Trash'))
+                self.sync_list.append(Sync(cfg.name, folder, sync_maildir, cfg.trash))
 
     def _build_xoauth2(self, cfg: AccountConfig) -> XOauth2Holder | None:
         if cfg.xoauth2 is None:

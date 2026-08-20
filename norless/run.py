@@ -163,7 +163,10 @@ def sync_account_box(config: NorlessConfig, s: Sync) -> None:
 
         # print(s.account, s.folder, to_delete, to_discard)
         if to_delete:
-            folder.delete(to_delete)
+            if s.trash:
+                folder.move(to_delete, s.trash)
+            else:
+                folder.delete(to_delete)
 
         for fname in to_discard:
             tmaildir.discard(fname)

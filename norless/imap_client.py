@@ -209,6 +209,13 @@ class Proto:
             result.extend(int(uid) for uid in it)  # type: ignore[arg-type]
         return result
 
+    def collect_expunge(self, response: Response) -> list[int]:
+        result: list[int] = []
+        for it in response.data:
+            if len(it) >= 3 and it[0] == b'*' and it[2].upper() == b'EXPUNGE':  # type: ignore[union-attr]
+                result.append(int(it[1]))  # type: ignore[arg-type]
+        return result
+
     def collect_pairs(
         self, cmd: str, response: Response, cmd_idx: int = 1
     ) -> list[dict[str, Value]]:
@@ -337,40 +344,17 @@ class Client:
         resp = self.command('STORE', (query, modifier, flags), uid=uid)
         return self._proto.collect_pairs('FETCH', resp, cmd_idx=2)
 
+    def move(self, uids: list[int], destination: bytes) -> None:
+        if not uids:
+            return
+        query = ','.join(map(str, uids)).encode()
+        self.command('MOVE', (query, quote(destination)), uid=True)
+
+    def expunge(self) -> list[int]:
+        return self._proto.collect_expunge(self.command('EXPUNGE'))
+
     def list_folders(
         self, directory: bytes = b'""', pattern: bytes = b'*'
     ) -> list[tuple[list[bytes], bytes, bytes]]:
         resp = self.command('LIST', (directory, pattern))
         return self._proto.collect_list(resp)
-
-
-if __name__ == '__main__':
-    import sys
-    import ssl
-    from norless import config
-
-    cfg = config.NorlessConfig(sys.argv[1])
-    acc = cfg.accounts['baverman']
-
-    s = socket.create_connection((acc.host, acc.port))
-    ctx = ssl.create_default_context()
-
-    ss = ctx.wrap_socket(s, server_hostname=acc.host)
-    c = Client(ss)
-
-    print(c.command('CAPABILITY').data[-1])
-
-    assert acc.xoauth2
-    xo = 'user={}\x01auth=Bearer {}\x01\x01'.format(acc.username, acc.xoauth2.get_token()).encode()
-    c.authenticate('XOAUTH2', xo)
-
-    for it in c.list_folders():
-        print(it)
-
-    print(c.select(b'INBOX'))
-    print()
-    print(c.search(b'(UID 49000:*)', uid=True))
-    print()
-    for itf in c.fetch(b'49539', b'(FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID TO)] UID)', uid=True):
-        print(itf)
-        print()
