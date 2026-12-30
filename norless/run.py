@@ -17,6 +17,15 @@ log = logging.getLogger('norless')
 
 Flags = tuple[str, ...]
 
+# Maildir filename flags must be in alphabetical order.
+IMAP_TO_MAILDIR = {
+    '\\draft': 'D',
+    '\\flagged': 'F',
+    '\\answered': 'R',
+    '\\seen': 'S',
+    '\\deleted': 'T',
+}
+
 maildir_cache: dict[str, Maildir] = {}
 
 
@@ -42,9 +51,10 @@ def store_message(
     *,
     seen: bool = False,
 ) -> None:
-    mflags = ''
-    if seen or '\\Seen' in flags:
-        mflags += 'S'
+    imap_flags = {flag.lower() for flag in flags}
+    if seen:
+        imap_flags.add('\\seen')
+    mflags = ''.join(code for flag, code in IMAP_TO_MAILDIR.items() if flag in imap_flags)
 
     msg = Message(message)
     fname = maildir.add(message, mflags)
